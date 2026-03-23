@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>校园智能作息管理系统</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- 引入Chart.js图表库 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+    <style>
+        /* 审批模态框样式 */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+        }
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 16px;
+            max-width: 500px;
+            width: 90%;
+        }
+    </style>
+</head>
+<body>
+    <!-- 头部 -->
+    <div class="header">
+        <div class="header-content">
+            <h1>🎓 校园智能作息管理系统</h1>
+            <div class="user-info">
+                <span id="userName">加载中...</span>
+                <span id="userRole" style="background: linear-gradient(135deg, #409eff 0%, #667eea 100%); color: white; padding: 6px 16px; border-radius: 20px; font-size: 13px; font-weight: 600;"></span>
+                <button class="btn-small btn-danger" onclick="logout()">退出登录</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- 智能上课提醒（自动显示） -->
+        <div id="reminderCard" class="reminder-card hidden">
+            <h3>⏰ 上课提醒</h3>
+            <p id="reminderText"></p>
+        </div>
+
+        <!-- 统计卡片 -->
+        <div id="statsGrid" class="stats-grid"></div>
+
+        <!-- 标签页 -->
+        <div class="tabs" id="tabs">
+            <button class="tab active" onclick="switchTab('schedule')">📅 我的课表</button>
+            <button class="tab" onclick="switchTab('leave')">📝 请假申请</button>
+            <button class="tab" id="tabClass" onclick="switchTab('class')">👥 班级管理</button>
+            <button class="tab" id="tabExcel" onclick="switchTab('excel')">📊 批量导入导出</button>
+            <button class="tab" id="tabStats" onclick="switchTab('stats')">📈 数据统计</button>
+            <button class="tab" id="tabAdmin" onclick="switchTab('admin')">⚙️ 系统管理</button>
+        </div>
+
+        <!-- 课表页面 -->
+        <div id="pageSchedule" class="card">
+            <h2>📅 我的课表</h2>
+            <div class="schedule-grid">
+                <!-- ... 课表结构保持不变 ... -->
+                <div class="schedule-header">节次</div>
+                <div class="schedule-header">周一</div>
+                <div class="schedule-header">周二</div>
+                <div class="schedule-header">周三</div>
+                <div class="schedule-header">周四</div>
+                <div class="schedule-header">周五</div>
+                <div class="schedule-header">周六</div>
+                <div class="schedule-header">周日</div>
+                <!-- 节次时间 -->
+                <div class="schedule-time">
+                    <div>早读</div>
+                    <div>07:30-08:00</div>
+                </div>
+                <div class="schedule-time">
+                    <div>第1节</div>
+                    <div>08:00-08:45</div>
+                </div>
+                <div class="schedule-time">
+                    <div>第2节</div>
+                    <div>08:55-09:40</div>
+                </div>
+                <div class="schedule-time">
+                    <div>第3节</div>
+                    <div>10:00-10:45</div>
+                </div>
+                <div class="schedule-time">
+                    <div>第4节</div>
+                    <div>10:55-11:40</div>
+                </div>
+                <div class="schedule-time">
+                    <div>第5节</div>
+                    <div>14:30-15:15</div>
+                </div>
+                <div class="schedule-time">
+                    <div>第6节</div>
+                    <div>15:25-16:10</div>
+                </div>
+                <div class="schedule-time">
+                    <div>第7节</div>
+                    <div>16:20-17:05</div>
+                </div>
+                <div class="schedule-time">
+                    <div>第8节</div>
+                    <div>17:15-18:00</div>
+                </div>
+                <div class="schedule-time">
+                    <div>晚自习</div>
+                    <div>19:00-21:00</div>
+                </div>
+                <!-- 课表内容 -->
+                <div id="scheduleContent"></div>
+            </div>
+        </div>
+
+        <!-- 请假页面 -->
+        <div id="pageLeave" class="card hidden">
+            <h2>📝 请假申请</h2>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>请假类型</label>
+                    <select id="leaveType">
+                        <option value="sick">病假</option>
+                        <option value="personal">事假</option>
+                        <option value="other">其他</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>开始日期</label>
+                    <input type="date" id="leaveStart">
+                </div>
+                <div class="form-group">
+                    <label>结束日期</label>
+                    <input type="date" id="leaveEnd">
+                </div>
+            </div>
+            <div class="form-group" style="max-width: 800px;">
+                <label>请假原因</label>
+                <input type="text" id="leaveReason" placeholder="请详细填写请假原因">
+            </div>
+            <button class="btn btn-primary" style="max-width: 200px;" onclick="submitLeave()">提交请假申请</button>
+            
+            <h2 style="margin-top: 45px;">📋 我的请假记录</h2>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>请假类型</th>
+                            <th>开始日期</th>
+                            <th>结束日期</th>
+                            <th>请假原因</th>
+                            <th>审批状态</th>
+                            <th>审批人</th>
+                            <th>审批备注</th>
+                            <th>操作</th>   <!-- 新增操作列 -->
+                        </tr>
+                    </thead>
+                    <tbody id="leaveList"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 班级管理页面 -->
+        <div id="pageClass" class="card hidden">
+            <h2>👥 班级管理</h2>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>班级名称</th>
+                            <th>年级</th>
+                            <th>班主任</th>
+                            <th>学生人数</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="classList"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 批量导入导出页面 -->
+        <div id="pageExcel" class="card hidden">
+            <h2>📊 批量导入导出</h2>
+            
+            <h3>📥 批量导入学生</h3>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>选择班级</label>
+                    <select id="importClassSelect"></select>
+                </div>
+            </div>
+            <div class="file-upload" onclick="document.getElementById('studentFile').click()">
+                <p>点击选择Excel文件，或拖拽文件到此处</p>
+                <p style="font-size: 12px; color: #999; margin-top: 10px;">支持.xlsx格式，模板格式：账号、密码、姓名、学号、手机号、邮箱</p>
+                <input type="file" id="studentFile" accept=".xlsx" onchange="importStudents(event)">
+            </div>
+
+            <h3 style="margin-top: 40px;">📥 批量导入班级课表</h3>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>选择班级</label>
+                    <select id="scheduleClassSelect"></select>
+                </div>
+            </div>
+            <div class="file-upload" onclick="document.getElementById('scheduleFile').click()">
+                <p>点击选择Excel文件，或拖拽文件到此处</p>
+                <p style="font-size: 12px; color: #999; margin-top: 10px;">支持.xlsx格式，模板格式：course_name、weekday、start_time、end_time、classroom、teacher_name</p>
+                <input type="file" id="scheduleFile" accept=".xlsx" onchange="importSchedule(event)">
+            </div>
+
+            <h3 style="margin-top: 40px;">📤 数据导出</h3>
+            <div class="flex mb-20">
+                <button class="btn btn-success" onclick="exportStudents()">导出学生列表</button>
+                <button class="btn btn-success" onclick="exportLeaves()">导出请假记录</button>
+            </div>
+        </div>
+
+        <!-- 数据统计页面 -->
+        <div id="pageStats" class="card hidden">
+            <h2>📈 数据统计</h2>
+            <div class="chart-row">
+                <div class="chart-container">
+                    <canvas id="leaveChart"></canvas>
+                </div>
+                <div class="chart-container">
+                    <canvas id="studentChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- 系统管理页面 -->
+        <div id="pageAdmin" class="card hidden">
+            <h2>⚙️ 系统管理</h2>
+            <h3>用户列表</h3>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>账号</th>
+                            <th>姓名</th>
+                            <th>角色</th>
+                            <th>状态</th>
+                        </tr>
+                    </thead>
+                    <tbody id="userList"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- 审批模态框 -->
+    <div id="approveModal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <h3>请假审批</h3>
+            <div class="form-group">
+                <label>审批结果</label>
+                <select id="approveStatus">
+                    <option value="approved">通过</option>
+                    <option value="rejected">驳回</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>审批备注（选填）</label>
+                <input type="text" id="approveRemark" placeholder="请输入备注">
+            </div>
+            <div class="flex" style="justify-content: flex-end; gap: 10px;">
+                <button class="btn-small" onclick="closeApproveModal()">取消</button>
+                <button class="btn-small btn-primary" onclick="submitApprove()">确认</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = "http://127.0.0.1:5001";
+        let currentUser = null;
+        let leaveChart = null;
+        let studentChart = null;
+        let currentLeaveId = null; // 当前正在审批的请假ID
+
+        // 初始化
+        window.onload = async () => {
+            const token = localStorage.getItem("token");
+            const userInfo = localStorage.getItem("userInfo");
+            
+            if (!token || !userInfo) {
+                window.location.href = "login.html";
+                return;
+            }
+            
+            currentUser = JSON.parse(userInfo);
+            document.getElementById("userName").textContent = currentUser.real_name;
+            
+            // 角色显示
+            const roleMap = {
+                "admin": "系统管理员",
+                "teacher": "班主任",
+                "parent": "家长",
+                "student": "学生"
+            };
+            document.getElementById("userRole").textContent = roleMap[currentUser.role];
+            
+            // 根据角色显示/隐藏标签
+            if (currentUser.role !== "teacher" && currentUser.role !== "admin") {
+                document.getElementById("tabClass").style.display = "none";
+                document.getElementById("tabExcel").style.display = "none";
+                document.getElementById("tabStats").style.display = "none";
+            }
+            if (currentUser.role !== "admin") {
+                document.getElementById("tabAdmin").style.display = "none";
+            }
+            
+            // 加载数据
+            await loadOverviewStats();
+            await loadSchedule();
+            await loadLeaves();
+            if (currentUser.role === "teacher" || currentUser.role === "admin") {
+                await loadClasses();
+                await loadClassSelect();
+                await loadLeaveChart();
+                if (currentUser.role === "admin") {
+                    await loadStudentChart();
+                    await loadUsers();
+                }
+            }
+            
+            // 检查上课提醒
+            checkClassReminder();
+        };
+
+        // 消息提示
+        function showToast(message, type = "success") {
+            const toast = document.createElement("div");
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3500);
+        }
+
+        // 获取请求头
+        function getHeaders() {
+            return {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${localStorage.getItem("token")}`
+            };
+        }
+
+        // 切换标签
+        function switchTab(tab) {
+            document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+            event.target.classList.add("active");
+            
+            // 隐藏所有页面
+            document.getElementById("pageSchedule").classList.add("hidden");
+            document.getElementById("pageLeave").classList.add("hidden");
+            document.getElementById("pageClass").classList.add("hidden");
+            document.getElementById("pageExcel").classList.add("hidden");
+            document.getElementById("pageStats").classList.add("hidden");
+            document.getElementById("pageAdmin").classList.add("hidden");
+            
+            // 显示当前页面
+            document.getElementById(`page${tab.charAt(0).toUpperCase() + tab.slice(1)}`).classList.remove("hidden");
+        }
+
+        // 加载概览统计
+        async function loadOverviewStats() {
+            try {
+                const res = await fetch(`${API_BASE}/api/stats/overview`, {
+                    headers: getHeaders()
+                });
+                const data = await res.json();
+                
+                if (data.code === 200) {
+                    const stats = data.data;
+                    const grid = document.getElementById("statsGrid");
+                    let html = "";
+                    
+                    if (currentUser.role === "admin") {
+                        html += `
+                            <div class="stat-card">
+                                <h4>学生总数</h4>
+                                <div class="number">${stats.total_students}</div>
+                            </div>
+                            <div class="stat-card">
+                                <h4>老师总数</h4>
+                                <div class="number">${stats.total_teachers}</div>
+                            </div>
+                            <div class="stat-card">
+                                <h4>班级总数</h4>
+                                <div class="number">${stats.total_classes}</div>
+                            </div>
+                            <div class="stat-card">
+                                <h4>待审批请假</h4>
+                                <div class="number">${stats.pending_leaves}</div>
+                            </div>
+                        `;
+                    } else if (currentUser.role === "teacher") {
+                        html += `
+                            <div class="stat-card">
+                                <h4>管理班级</h4>
+                                <div class="number">${stats.my_classes}</div>
+                            </div>
+                            <div class="stat-card">
+                                <h4>学生总数</h4>
+                                <div class="number">${stats.total_students}</div>
+                            </div>
+                            <div class="stat-card">
+                                <h4>待审批请假</h4>
+                                <div class="number">${stats.pending_leaves}</div>
+                            </div>
+                        `;
+                    } else if (currentUser.role === "student") {
+                        html += `
+                            <div class="stat-card">
+                                <h4>请假总数</h4>
+                                <div class="number">${stats.my_leaves_total}</div>
+                            </div>
+                            <div class="stat-card">
+                                <h4>已通过请假</h4>
+                                <div class="number">${stats.my_leaves_approved}</div>
+                            </div>
+                        `;
+                    }
+                    
+                    grid.innerHTML = html;
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        // 加载课表
+        async function loadSchedule() {
+            try {
+                const res = await fetch(`${API_BASE}/api/schedules/personal`, {
+                    headers: getHeaders()
+                });
+                const data = await res.json();
+                
+                if (data.code === 200) {
+                    const content = document.getElementById("scheduleContent");
+                    const weekMap = {
+                        "monday": 1, "tuesday": 2, "wednesday": 3, 
+                        "thursday": 4, "friday": 5, "saturday": 6, "sunday": 7
+                    };
+                    
+                    // 初始化10节+7天的课表
+                    const scheduleTable = Array(10).fill().map(() => Array(7).fill(null));
+                    
+                    data.data.forEach(s => {
+                        const weekIdx = weekMap[s.weekday] - 1;
+                        if (weekIdx < 0) return;
+                        
+                        // 匹配节次
+                        const timeStr = s.start_time;
+                        let sectionIdx = 0;
+                        if (timeStr >= "07:30" && timeStr < "08:00") sectionIdx = 0;
+                        else if (timeStr >= "08:00" && timeStr < "08:45") sectionIdx = 1;
+                        else if (timeStr >= "08:55" && timeStr < "09:40") sectionIdx = 2;
+                        else if (timeStr >= "10:00" && timeStr < "10:45") sectionIdx = 3;
+                        else if (timeStr >= "10:55" && timeStr < "11:40") sectionIdx = 4;
+                        else if (timeStr >= "14:30" && timeStr < "15:15") sectionIdx = 5;
+                        else if (timeStr >= "15:25" && timeStr < "16:10") sectionIdx = 6;
+                        else if (timeStr >= "16:20" && timeStr < "17:05") sectionIdx = 7;
+                        else if (timeStr >= "17:15" && timeStr < "18:00") sectionIdx = 8;
+                        else if (timeStr >= "19:00" && timeStr < "21:00") sectionIdx = 9;
+                        
+                        scheduleTable[sectionIdx][weekIdx] = s;
+                    });
+                    
+                    content.innerHTML = "";
+                    scheduleTable.forEach(row => {
+                        row.forEach(s => {
+                            const div = document.createElement("div");
+                            div.style.gridColumn = "span 1";
+                            if (!s) {
+                                div.innerHTML = `<div style="color: #ccc; text-align: center; padding: 20px; font-weight: 500;">无</div>`;
+                            } else {
+                                const now = new Date();
+                                const todayWeek = now.getDay(); // 0=周日，1=周一
+                                const sWeek = weekMap[s.weekday];
+                                const isToday = (todayWeek === 0 && sWeek ===7) || (todayWeek === sWeek);
+                                const isSoon = isToday && new Date(`1970-01-01 ${s.start_time}`) - now < 15*60*1000;
+                                
+                                div.innerHTML = `
+                                    <div class="schedule-item ${isSoon ? 'reminder' : ''}">
+                                        <div class="course-name">${s.title}</div>
+                                        <div class="time">${s.start_time} - ${s.end_time}</div>
+                                        ${s.location ? `<div class="location">📍 ${s.location}</div>` : ""}
+                                    </div>
+                                `;
+                            }
+                            content.appendChild(div);
+                        });
+                    });
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        // 检查上课提醒
+        function checkClassReminder() {
+            const now = new Date();
+            const hour = now.getHours();
+            const minute = now.getMinutes();
+            const nowTime = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
+            
+            // 检查15分钟内的课程
+            const soonTime = new Date(now.getTime() + 15*60*1000);
+            const soonTimeStr = `${soonTime.getHours().toString().padStart(2, '0')}:${soonTime.getMinutes().toString().padStart(2, '0')}`;
+            
+            // 模拟提醒（实际项目中可以结合课表数据）
+            if (nowTime >= "07:15" && nowTime < "07:30") {
+                document.getElementById("reminderCard").classList.remove("hidden");
+                document.getElementById("reminderText").textContent = "距离早读还有15分钟，请做好上课准备！";
+            } else if (nowTime >= "07:45" && nowTime < "08:00") {
+                document.getElementById("reminderCard").classList.remove("hidden");
+                document.getElementById("reminderText").textContent = "距离第1节课还有15分钟，请前往对应教室！";
+            }
+        }
+
+        // 加载请假记录
+        async function loadLeaves() {
+            try {
+                const res = await fetch(`${API_BASE}/api/leaves`, {
+                    headers: getHeaders()
+                });
+                const data = await res.json();
+                
+                if (data.code === 200) {
+                    const tbody = document.getElementById("leaveList");
+                    const statusMap = {
+                        "pending": "待审批",
+                        "approved": "已通过",
+                        "rejected": "已驳回"
+                    };
+                    const statusClassMap = {
+                        "pending": "status-pending",
+                        "approved": "status-approved",
+                        "rejected": "status-rejected"
+                    };
+                    const typeMap = {
+                        "sick": "病假",
+                        "personal": "事假",
+                        "other": "其他"
+                    };
+                    
+                    // 判断当前用户是否可以审批（老师或管理员）
+                    const canApprove = currentUser && (currentUser.role === 'teacher' || currentUser.role === 'admin');
+                    
+                    tbody.innerHTML = data.data.map(l => {
+                        // 操作按钮：仅待审批且当前用户有权限时显示
+                        let actionBtn = '-';
+                        if (canApprove && l.status === 'pending') {
+                            actionBtn = `<button class="btn-small btn-primary" onclick="openApproveModal(${l.id})">审批</button>`;
+                        }
+                        
+                        return `
+                            <tr>
+                                <td>${typeMap[l.leave_type] || l.leave_type}</td>
+                                <td>${l.start_date}</td>
+                                <td>${l.end_date}</td>
+                                <td>${l.reason}</td>
+                                <td><span class="status-tag ${statusClassMap[l.status]}">${statusMap[l.status]}</span></td>
+                                <td>${l.approver_name || '-'}</td>
+                                <td>${l.approve_remark || '-'}</td>
+                                <td>${actionBtn}</td>
+                            </tr>
+                        `;
+                    }).join("");
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        // 提交请假
+        async function submitLeave() {
+            const leaveType = document.getElementById("leaveType").value;
+            const startDate = document.getElementById("leaveStart").value;
+            const endDate = document.getElementById("leaveEnd").value;
+            const reason = document.getElementById("leaveReason").value;
+            
+            if (!startDate || !endDate || !reason) {
+                showToast("请填写完整的请假信息", "error");
+                return;
+            }
+            
+            try {
+                const res = await fetch(`${API_BASE}/api/leaves`, {
+                    method: "POST",
+                    headers: getHeaders(),
+                    body: JSON.stringify({
+                        leave_type: leaveType,
+                        start_date: startDate,
+                        end_date: endDate,
+                        reason: reason
+                    })
+                });
+                
+                const data = await res.json();
+                if (data.code === 200) {
+                    showToast("请假申请提交成功！");
+                    loadLeaves();
+                    document.getElementById("leaveStart").value = "";
+                    document.getElementById("leaveEnd").value = "";
+                    document.getElementById("leaveReason").value = "";
+                } else {
+                    showToast(data.msg, "error");
+                }
+            } catch (e) {
+                showToast("网络错误", "error");
+            }
+        }
+
+        // 打开审批模态框
+        function openApproveModal(leaveId) {
+            currentLeaveId = leaveId;
+            document.getElementById("approveModal").style.display = "flex";
+            document.getElementById("approveStatus").value = "approved";
+            document.getElementById("approveRemark").value = "";
+        }
+
+        // 关闭审批模态框
+        function closeApproveModal() {
+            document.getElementById("approveModal").style.display = "none";
+            currentLeaveId = null;
+        }
+
+        // 提交审批
+        async function submitApprove() {
+            if (!currentLeaveId) {
+                showToast("请选择要审批的请假", "error");
+                return;
+            }
+            const status = document.getElementById("approveStatus").value;
+            const remark = document.getElementById("approveRemark").value;
+            
+            try {
+                const res = await fetch(`${API_BASE}/api/leaves/${currentLeaveId}/approve`, {
+                    method: "POST",
+                    headers: getHeaders(),
+                    body: JSON.stringify({
+                        status: status,
+                        approve_remark: remark
+                    })
+                });
+                
+                const data = await res.json();
+                if (data.code === 200) {
+                    showToast(data.msg);
+                    closeApproveModal();
+                    loadLeaves(); // 刷新列表
+                } else {
+                    showToast(data.msg, "error");
+                }
+            } catch (e) {
+                showToast("网络错误", "error");
+            }
+        }
+
+        // 加载班级列表
+        async function loadClasses() {
+            try {
+                const res = await fetch(`${API_BASE}/api/classes`, {
+                    headers: getHeaders()
+                });
+                const data = await res.json();
+                
+                if (data.code === 200) {
+                    const tbody = document.getElementById("classList");
+                    tbody.innerHTML = data.data.map(c => `
+                        <tr>
+                            <td>${c.class_name}</td>
+                            <td>${c.grade}</td>
+                            <td>${c.head_teacher_name}</td>
+                            <td>${c.student_count}</td>
+                            <td>
+                                <button class="btn-small btn-primary" onclick="viewClassDetail(${c.id})">查看</button>
+                            </td>
+                        </tr>
+                    `).join("");
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        // 加载班级下拉框
+        async function loadClassSelect() {
+            try {
+                const res = await fetch(`${API_BASE}/api/classes`, {
+                    headers: getHeaders()
+                });
+                const data = await res.json();
+                
+                if (data.code === 200) {
+                    const options = data.data.map(c => `<option value="${c.id}">${c.class_name}</option>`).join("");
+                    document.getElementById("importClassSelect").innerHTML = options;
+                    document.getElementById("scheduleClassSelect").innerHTML = options;
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        // 导入学生
+        async function importStudents(event) {
+            const file = event.target.files[0];
+            const classId = document.getElementById("importClassSelect").value;
+            
+            if (!file || !classId) {
+                showToast("请选择班级和文件", "error");
+                return;
+            }
+            
+            const formData = new FormData();
+            formData.append("file", file);
+            formData.append("class_id", classId);
+            
+            try {
+                const res = await fetch(`${API_BASE}/api/excel/import/students`, {
+                    method: "POST",
+                    headers: {
+                        "Authorization": `Bearer ${localStorage.getItem("token")}`
+                    },
+                    body: formData
+                });
+                
+                const data = await res.json();
+                if (data.code === 200) {
+                    showToast(data.msg);
+                    loadOverviewStats();
+                } else {
+                    showToast(data.msg, "error");
+                }
+            } catch (e) {
+                showToast("导入失败", "error");
+            }
+        }
+
+        // 导入课表
+        async function importSchedule(event) {
+            const file = event.target.files[0];
+            const classId = document.getElementById("scheduleClassSelect").value;
+            
+            if (!file || !classId) {
+                showToast("请选择班级和文件", "error");
+                return;
+            }
+            
+            const formData = new FormData();
+            formData.append("file", file);
+            formData.append("class_id", classId);
+            
+            try {
+                const res = await fetch(`${API_BASE}/api/excel/import/schedule`, {
+                    method: "POST",
+                    headers: {
+                        "Authorization": `Bearer ${localStorage.getItem("token")}`
+                    },
+                    body: formData
+                });
+                
+                const data = await res.json();
+                if (data.code === 200) {
+                    showToast(data.msg);
+                    loadSchedule();
+                } else {
+                    showToast(data.msg, "error");
+                }
+            } catch (e) {
+                showToast("导入失败", "error");
+            }
+        }
+
+        // 导出学生
+        function exportStudents() {
+            const classId = document.getElementById("importClassSelect").value;
+            window.open(`${API_BASE}/api/excel/export/students?class_id=${classId}&token=${localStorage.getItem("token")}`);
+        }
+
+        // 导出请假记录
+        function exportLeaves() {
+            window.open(`${API_BASE}/api/excel/export/leaves?token=${localStorage.getItem("token")}`);
+        }
+
+        // 加载请假统计图表
+        async function loadLeaveChart() {
+            try {
+                const res = await fetch(`${API_BASE}/api/stats/leaves-by-status`, {
+                    headers: getHeaders()
+                });
+                const data = await res.json();
+                
+                if (data.code === 200) {
+                    const ctx = document.getElementById("leaveChart").getContext("2d");
+                    if (leaveChart) leaveChart.destroy();
+                    
+                    leaveChart = new Chart(ctx, {
+                        type: "pie",
+                        data: {
+                            labels: ["待审批", "已通过", "已驳回"],
+                            datasets: [{
+                                data: [data.data.pending, data.data.approved, data.data.rejected],
+                                backgroundColor: ["#e6a23c", "#67c23a", "#f56c6c"]
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                title: {
+                                    display: true,
+                                    text: "请假状态统计",
+                                    font: { size: 16, weight: "bold" }
+                                }
+                            }
+                        }
+                    });
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        // 加载学生统计图表
+        async function loadStudentChart() {
+            try {
+                const res = await fetch(`${API_BASE}/api/stats/students-by-class`, {
+                    headers: getHeaders()
+                });
+                const data = await res.json();
+                
+                if (data.code === 200) {
+                    const ctx = document.getElementById("studentChart").getContext("2d");
+                    if (studentChart) studentChart.destroy();
+                    
+                    studentChart = new Chart(ctx, {
+                        type: "bar",
+                        data: {
+                            labels: data.data.map(item => item.class_name),
+                            datasets: [{
+                                label: "学生人数",
+                                data: data.data.map(item => item.student_count),
+                                backgroundColor: "#409eff"
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                title: {
+                                    display: true,
+                                    text: "各班级学生人数统计",
+                                    font: { size: 16, weight: "bold" }
+                                }
+                            },
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    ticks: {
+                                        precision: 0
+                                    }
+                                }
+                            }
+                        }
+                    });
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        // 查看班级详情
+        function viewClassDetail(classId) {
+            showToast("班级详情功能开发中", "warning");
+        }
+
+        // 退出登录
+        function logout() {
+            localStorage.removeItem("token");
+            localStorage.removeItem("userInfo");
+            window.location.href = "login.html";
+        }
+    </script>
+</body>
+</html>

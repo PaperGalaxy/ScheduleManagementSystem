@@ -1,0 +1,14 @@
+{
+    "venvPath": "./backend",
+    "venv": "venv",
+    "python.analysis.extraPaths": [
+        "./backend/app",
+        "./backend/venv/Lib/site-packages"
+    ],
+    "reportGeneralTypeIssues": "none",
+    "reportAttributeAccessIssue": "none",
+    "reportArgumentType": "none",
+    "reportMissingImports": "none",
+    "reportMissingModuleSource": "none",
+    "reportOptionalMemberAccess": "none"
+}

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>校园智能作息管理系统 - 登录</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="login-box">
+        <h1>🎓 校园智能作息管理系统</h1>
+        <div class="form-group">
+            <label>账号</label>
+            <input type="text" id="username" placeholder="请输入您的账号">
+        </div>
+        <div class="form-group">
+            <label>密码</label>
+            <input type="password" id="password" placeholder="请输入您的密码">
+        </div>
+        <button class="btn" onclick="login()">登录</button>
+        <div style="margin-top: 30px; text-align: center; color: #888; font-size: 13px; line-height: 1.8;">
+            <p style="font-weight: 600; color: #666; margin-bottom: 10px;">测试账号：</p>
+            <p>学生：student01 / student123</p>
+            <p>班主任：teacher01 / teacher123</p>
+            <p>系统管理员：admin / admin123</p>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = "http://127.0.0.1:5001";
+
+        // 消息提示
+        function showToast(message, type = "success") {
+            const toast = document.createElement("div");
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3500);
+        }
+
+        // 登录
+        async function login() {
+            const username = document.getElementById("username").value;
+            const password = document.getElementById("password").value;
+            
+            if (!username || !password) {
+                showToast("请输入账号和密码", "error");
+                return;
+            }
+            
+            try {
+                const res = await fetch(`${API_BASE}/api/auth/login`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ username, password })
+                });
+                
+                const data = await res.json();
+                
+                if (data.code === 200) {
+                    localStorage.setItem("token", data.data.token);
+                    localStorage.setItem("userInfo", JSON.stringify(data.data.user_info));
+                    showToast("登录成功！正在进入系统...");
+                    setTimeout(() => window.location.href = "index.html", 1000);
+                } else {
+                    showToast(data.msg, "error");
+                }
+            } catch (e) {
+                showToast("网络错误，请检查后端服务是否启动", "error");
+            }
+        }
+
+        // 回车登录
+        document.getElementById("password").addEventListener("keypress", (e) => {
+            if (e.key === "Enter") login();
+        });
+    </script>
+</body>
+</html>

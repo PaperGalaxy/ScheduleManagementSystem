@@ -1,0 +1,84 @@
+接口测试文档
+基础信息
+服务地址：http://127.0.0.1:5001
+统一返回格式：
+json
+{
+    "code": 200,    // 200=成功，400=参数错误，401=未登录，403=权限不足，404=资源不存在
+    "msg": "操作成功", // 提示信息
+    "data": {}     // 返回数据
+}
+认证方式：登录后获取 token，后续请求在 Header 中添加：Authorization: Bearer {token}（token 就是登录接口返回的 username）
+测试账号
+角色	账号	密码
+超级管理员	admin	admin123
+班主任老师	teacher01	teacher123
+学生家长	parent01	parent123
+学生	student01	student123
+接口列表
+1. 认证模块（Auth）
+接口地址	请求方式	权限	说明
+/api/auth/test	GET	无	测试接口
+/api/auth/login	POST	无	登录
+/api/auth/info	GET	登录用户	获取当前用户信息
+/api/auth/admin/user/list	GET	管理员	获取所有用户列表
+/api/auth/admin/user/create	POST	管理员	创建新用户
+登录接口示例：
+请求地址：POST http://127.0.0.1:5001/api/auth/login
+请求 Body（JSON）：
+json
+{
+    "username": "student01",
+    "password": "student123"
+}
+返回示例：
+json
+{
+    "code": 200,
+    "msg": "登录成功，欢迎小明",
+    "data": {
+        "token": "student01",
+        "role": "student",
+        "user_info": {
+            "id": 4,
+            "username": "student01",
+            "real_name": "小明",
+            "role": "student"
+        }
+    }
+}
+2. 班级管理模块（Classes）
+接口地址	请求方式	权限	说明
+/api/classes	GET	登录用户	获取班级列表
+/api/classes/{class_id}	GET	登录用户	获取班级详情
+/api/classes	POST	管理员 / 老师	创建班级
+/api/classes/{class_id}	PUT	管理员 / 该班班主任	修改班级信息
+/api/classes/{class_id}	DELETE	管理员	删除班级
+3. 课表管理模块（Schedules）
+接口地址	请求方式	权限	说明
+/api/schedules/class/{class_id}	GET	登录用户	获取班级公共课表
+/api/schedules/class	POST	管理员 / 老师	添加班级公共课表
+/api/schedules/class/{schedule_id}	PUT	管理员 / 老师	修改班级课表
+/api/schedules/class/{schedule_id}	DELETE	管理员 / 老师	删除班级课表
+/api/schedules/personal	GET	学生 / 家长	获取个人课表 / 日程
+/api/schedules/personal	POST	学生	添加个人日程
+/api/schedules/personal/{schedule_id}	PUT	学生	修改个人日程
+/api/schedules/personal/{schedule_id}	DELETE	学生	删除个人日程
+4. 请假管理模块（Leaves）
+接口地址	请求方式	权限	说明
+/api/leaves	GET	登录用户	获取请假列表
+/api/leaves/{leave_id}	GET	登录用户	获取请假详情
+/api/leaves	POST	学生	提交请假申请
+/api/leaves/{leave_id}/approve	POST	老师 / 管理员	审批请假
+/api/leaves/{leave_id}/cancel	POST	学生	撤销待审批的申请
+5. 通知管理模块（Notifications）
+接口地址	请求方式	权限	说明
+/api/notifications	GET	登录用户	获取我的通知列表
+/api/notifications/{notification_id}/read	POST	登录用户	标记通知为已读
+/api/notifications/read-all	POST	登录用户	一键标记所有通知为已读
+/api/notifications/send	POST	管理员 / 老师	发送通知给指定用户
+/api/notifications/send-class	POST	管理员 / 老师	给整个班级发通知
+6. 个人设置模块（Settings）
+接口地址	请求方式	权限	说明
+/api/settings	GET	登录用户	获取我的个人设置
+/api/settings	PUT	登录用户	修改我的个人设置
